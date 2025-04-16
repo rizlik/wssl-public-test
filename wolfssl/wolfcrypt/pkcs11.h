@@ -165,6 +165,8 @@ extern "C" {
 #define CKM_AES_KEY_GEN                       0x00001080UL
 #define CKM_AES_CBC                           0x00001082UL
 #define CKM_AES_GCM                           0x00001087UL
+#define CKM_AES_CBC_ENCRYPT_DATA              0x00001105UL
+#define CKM_AES_CMAC                          0x0000108AUL
 
 /* full data RSA PK callbacks */
 #define CKM_SHA1_RSA_PKCS_PSS                 0x0000000EUL
@@ -382,6 +384,13 @@ typedef struct CK_RSA_PKCS_OAEP_PARAMS {
     CK_ULONG ulSourceDataLen;
 } CK_RSA_PKCS_OAEP_PARAMS;
 typedef CK_RSA_PKCS_OAEP_PARAMS *CK_RSA_PKCS_OAEP_PARAMS_PTR;
+
+typedef struct CK_AES_CBC_ENCRYPT_DATA_PARAMS {
+    CK_BYTE      iv[16];
+    CK_BYTE_PTR  pData;
+    CK_ULONG     length;
+} CK_AES_CBC_ENCRYPT_DATA_PARAMS;
+typedef CK_AES_CBC_ENCRYPT_DATA_PARAMS* CK_AES_CBC_ENCRYPT_DATA_PARAMS_PTR;
 
 /* Function list types. */
 typedef struct CK_FUNCTION_LIST CK_FUNCTION_LIST;

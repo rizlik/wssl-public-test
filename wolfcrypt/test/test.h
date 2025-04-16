@@ -45,6 +45,8 @@ THREAD_RETURN WOLFSSL_THREAD wolfcrypt_test(void* args);
 wc_test_ret_t wolfcrypt_test(void* args);
 #endif
 
+wc_test_ret_t wolfcrypt_pkcs11_test(void* args);
+
 void wc_test_render_error_message(const char* msg, wc_test_ret_t es);
 
 #ifndef NO_MAIN_DRIVER

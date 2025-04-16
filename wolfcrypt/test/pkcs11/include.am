@@ -1,0 +1,13 @@
+if BUILD_WOLFCRYPT_TESTS
+if BUILD_PKCS11
+if !BUILD_LINUXKM
+
+noinst_PROGRAMS+= wolfcrypt/test/pkcs11/test_pkcs11
+
+wolfcrypt_test_pkcs11_test_pkcs11_SOURCES      = wolfcrypt/test/pkcs11/test_pkcs11.c
+wolfcrypt_test_pkcs11_test_pkcs11_LDADD        = src/libwolfssl@LIBSUFFIX@.la $(LIB_STATIC_ADD)
+wolfcrypt_test_pkcs11_test_pkcs11_DEPENDENCIES = src/libwolfssl@LIBSUFFIX@.la
+
+endif
+endif
+endif
