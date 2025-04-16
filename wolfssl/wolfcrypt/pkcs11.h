@@ -167,6 +167,7 @@ extern "C" {
 #define CKM_AES_GCM                           0x00001087UL
 #define CKM_AES_CBC_ENCRYPT_DATA              0x00001105UL
 #define CKM_AES_CMAC                          0x0000108AUL
+#define CKM_AES_KEY_WRAP                      0x00002109UL
 
 /* full data RSA PK callbacks */
 #define CKM_SHA1_RSA_PKCS_PSS                 0x0000000EUL
