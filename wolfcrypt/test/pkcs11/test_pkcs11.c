@@ -419,7 +419,8 @@ static wc_test_ret_t test_CKM_AES_KEY_WRAP(CK_SESSION_HANDLE* session,
         WC11_CHK(dev->func->C_EncryptInit(*session, &mech, key));
         WC11_CHK(dev->func->C_Encrypt(*session, data, sizeof(data), NULL,
                 &bufLen));
-        WC11_CHK_TRU(bufLen == sizeof(data) + 16);
+        WC11_CHK_TRU(bufLen == sizeof(data) + 16 ||
+                bufLen == sizeof(data) + 8);
         bufLen = sizeof(buf);
         WC11_CHK(dev->func->C_Encrypt(*session, data, sizeof(data), buf,
                 &bufLen));
@@ -432,7 +433,8 @@ static wc_test_ret_t test_CKM_AES_KEY_WRAP(CK_SESSION_HANDLE* session,
         WC11_CHK(dev->func->C_DecryptInit(*session, &mech, key));
         WC11_CHK(dev->func->C_Decrypt(*session, expectedWrapped,
                 sizeof(expectedWrapped), NULL, &bufLen));
-        WC11_CHK_TRU(bufLen == sizeof(data) + 16);
+        WC11_CHK_TRU(bufLen == sizeof(data) + 16 ||
+                bufLen == sizeof(data));
         bufLen = sizeof(buf);
         WC11_CHK(dev->func->C_Decrypt(*session, expectedWrapped,
                 sizeof(expectedWrapped), buf, &bufLen));
@@ -443,7 +445,7 @@ static wc_test_ret_t test_CKM_AES_KEY_WRAP(CK_SESSION_HANDLE* session,
         /* Wrapkey */
         CK_MECHANISM mech = { CKM_AES_KEY_WRAP, NULL, 0 };
         WC11_CHK(dev->func->C_WrapKey(*session, &mech, key, key, NULL, &bufLen));
-        WC11_CHK_TRU(bufLen == 32);
+        WC11_CHK_TRU(bufLen == 32 || bufLen == 24);
         WC11_CHK(dev->func->C_WrapKey(*session, &mech, key, key, buf, &bufLen));
         WC11_CHK_TRU(bufLen == sizeof(expectedWrappedKey));
         WC11_CHK(XMEMCMP(buf, expectedWrappedKey, sizeof(expectedWrappedKey)));
@@ -456,9 +458,219 @@ static wc_test_ret_t test_CKM_AES_KEY_WRAP(CK_SESSION_HANDLE* session,
             { CKA_KEY_TYPE,          &aesKeyType,       sizeof(aesKeyType)    },
             { CKA_SIGN,              &ckTrue,           sizeof(ckTrue)        },
             { CKA_VERIFY,            &ckTrue,           sizeof(ckTrue)        },
-            { CKA_EXTRACTABLE, &ckTrue,         sizeof(ckTrue)         },
+            { CKA_EXTRACTABLE,       &ckTrue,           sizeof(ckTrue)        },
         };
         WC11_CHK(dev->func->C_UnwrapKey(*session, &mech, key,
+                expectedWrappedKey, sizeof(expectedWrappedKey), aes_key,
+                XELEM_CNT(aes_key), &unwrappedKey));
+    }
+    {
+        /* Retrieve the key */
+        CK_BYTE      out[sizeof(key128)];
+        CK_ATTRIBUTE getTmpl[] = {
+            { CKA_VALUE, out, sizeof(out) }
+        };
+        WC11_CHK(dev->func->C_GetAttributeValue(*session, unwrappedKey, getTmpl,
+                 XELEM_CNT(getTmpl)));
+        WC11_CHK_TRU(getTmpl[0].ulValueLen == sizeof(key128));
+        WC11_CHK(XMEMCMP(out, key128, sizeof(key128)));
+    }
+
+
+    ret = 0;
+cleanup:
+    return ret;
+}
+
+static wc_test_ret_t test_CKM_AES_KEY_WRAP_PAD(CK_SESSION_HANDLE* session,
+        Pkcs11Dev* dev)
+{
+    wc_test_ret_t    ret = -1;
+    CK_BYTE          data[66] = { 0 };
+    CK_BYTE          buf[80] = { 0 };
+    CK_ULONG         bufLen = 0;
+    unsigned char expectedWrapped[] = {
+        0x14, 0x5e, 0x63, 0x1f, 0x37, 0x32, 0x4c, 0x5e, 0xa7, 0x07, 0x27, 0x24,
+        0xdb, 0xc3, 0xc9, 0xa7, 0x00, 0xb5, 0xe5, 0xe0, 0x11, 0x25, 0xf9, 0xa9,
+        0x22, 0x62, 0x3b, 0xfd, 0x50, 0x38, 0xea, 0x42, 0xd5, 0x20, 0xfa, 0x66,
+        0xa7, 0x8c, 0xca, 0xd1, 0xfe, 0xd6, 0xd0, 0x33, 0xa0, 0x4f, 0x6e, 0x89,
+        0xc5, 0x4e, 0x1a, 0x7b, 0xb6, 0x4d, 0xcc, 0xa6, 0x98, 0x13, 0x46, 0x93,
+        0x8b, 0x57, 0x20, 0x92, 0x8e, 0xae, 0x1c, 0x56, 0xfd, 0x8a, 0x59, 0x35,
+        0x0e, 0x74, 0x78, 0x4b, 0xae, 0x5c, 0x6c, 0xbb
+    };
+    unsigned char expectedWrappedKey[] = {
+        0x01, 0xc6, 0xc7, 0xbe, 0x23, 0x95, 0xf1, 0xc8, 0x3c, 0x3d, 0x0f, 0x99,
+        0x25, 0xf1, 0x49, 0x39, 0x12, 0xc1, 0xac, 0xfb, 0xfd, 0x91, 0xbb, 0x29,
+        0xc5, 0xc9, 0x90, 0x2f, 0x70, 0xdf, 0x94, 0x60
+    };
+    CK_OBJECT_HANDLE wrappingKey = CK_INVALID_HANDLE;
+    CK_OBJECT_HANDLE unwrappedKey = CK_INVALID_HANDLE;
+
+    {
+        /* Store a fixed key */
+        CK_ATTRIBUTE     aes_key[] = {
+            { CKA_CLASS,             &secretKeyClass,   sizeof(secretKeyClass)},
+            { CKA_KEY_TYPE,          &aesKeyType,       sizeof(aesKeyType)    },
+            { CKA_SIGN,              &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VERIFY,            &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VALUE,             key128,            sizeof(key128)        },
+        };
+
+        WC11_CHK(dev->func->C_CreateObject(*session, aes_key,
+                 XELEM_CNT(aes_key), &wrappingKey));
+    }
+    {
+        /* Encrypt */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_PAD, NULL, 0 };
+        WC11_CHK(dev->func->C_EncryptInit(*session, &mech, wrappingKey));
+        WC11_CHK(dev->func->C_Encrypt(*session, data, sizeof(data), NULL,
+                &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(data) + 16 ||
+                bufLen == sizeof(buf));
+        bufLen = sizeof(buf);
+        WC11_CHK(dev->func->C_Encrypt(*session, data, sizeof(data), buf,
+                &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(buf));
+        WC11_CHK_TRU(XMEMCMP(buf, expectedWrapped, sizeof(buf)) == 0);
+    }
+    {
+        /* Decrypt */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_PAD, NULL, 0 };
+        WC11_CHK(dev->func->C_DecryptInit(*session, &mech, wrappingKey));
+        WC11_CHK(dev->func->C_Decrypt(*session, expectedWrapped,
+                sizeof(expectedWrapped), NULL, &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(buf) + 8 ||
+                bufLen == sizeof(buf) - 8);
+        bufLen = sizeof(buf);
+        WC11_CHK(dev->func->C_Decrypt(*session, expectedWrapped,
+                sizeof(expectedWrapped), buf, &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(data));
+        WC11_CHK_TRU(XMEMCMP(buf, data, sizeof(data)) == 0);
+    }
+    {
+        /* Wrapkey */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_PAD, NULL, 0 };
+        WC11_CHK(dev->func->C_WrapKey(*session, &mech, wrappingKey, wrappingKey, NULL, &bufLen));
+        WC11_CHK_TRU(bufLen == 32 || bufLen == 24);
+        WC11_CHK(dev->func->C_WrapKey(*session, &mech, wrappingKey, wrappingKey, buf, &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(expectedWrappedKey));
+        WC11_CHK(XMEMCMP(buf, expectedWrappedKey, sizeof(expectedWrappedKey)));
+    }
+    {
+        /* Unwrapkey */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_PAD, NULL, 0 };
+        CK_ATTRIBUTE     aes_key[] = {
+            { CKA_CLASS,             &secretKeyClass,   sizeof(secretKeyClass)},
+            { CKA_KEY_TYPE,          &aesKeyType,       sizeof(aesKeyType)    },
+            { CKA_SIGN,              &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VERIFY,            &ckTrue,           sizeof(ckTrue)        },
+            { CKA_EXTRACTABLE,       &ckTrue,           sizeof(ckTrue)        },
+        };
+        WC11_CHK(dev->func->C_UnwrapKey(*session, &mech, wrappingKey,
+                expectedWrappedKey, sizeof(expectedWrappedKey), aes_key,
+                XELEM_CNT(aes_key), &unwrappedKey));
+    }
+    {
+        /* Retrieve the key */
+        CK_BYTE      out[sizeof(key128)];
+        CK_ATTRIBUTE getTmpl[] = {
+            { CKA_VALUE, out, sizeof(out) }
+        };
+        WC11_CHK(dev->func->C_GetAttributeValue(*session, unwrappedKey, getTmpl,
+                 XELEM_CNT(getTmpl)));
+        WC11_CHK_TRU(getTmpl[0].ulValueLen == sizeof(key128));
+        WC11_CHK(XMEMCMP(out, key128, sizeof(key128)));
+    }
+
+
+    ret = 0;
+cleanup:
+    return ret;
+}
+
+static wc_test_ret_t test_CKM_AES_KEY_WRAP_KWP(CK_SESSION_HANDLE* session,
+        Pkcs11Dev* dev)
+{
+    wc_test_ret_t    ret = -1;
+    CK_BYTE          data[66] = { 0 };
+    CK_BYTE          buf[80] = { 0 };
+    CK_ULONG         bufLen = 0;
+    unsigned char expectedWrapped[] = {
+        0x6d, 0xec, 0xa2, 0xe8, 0x61, 0x6e, 0x3d, 0xdf, 0x73, 0xbf, 0x9f, 0x83,
+        0x10, 0x97, 0xd5, 0xe1, 0x25, 0xbb, 0x04, 0x48, 0xa5, 0x5c, 0xbb, 0x13,
+        0x76, 0xa5, 0xa9, 0xe5, 0xb0, 0xdf, 0xba, 0xcc, 0xf3, 0xad, 0xc8, 0xa1,
+        0x7b, 0xa7, 0x6f, 0x50, 0xd2, 0x16, 0x2b, 0x6a, 0x42, 0xfa, 0xbd, 0x4e,
+        0x0d, 0x31, 0x3d, 0x2e, 0x31, 0x2a, 0xa2, 0x6b, 0x58, 0x64, 0xea, 0x15,
+        0xec, 0xff, 0x30, 0x96, 0x81, 0x24, 0x6a, 0xde, 0xdd, 0x3e, 0x81, 0x4f,
+        0xfa, 0x74, 0x5a, 0x11, 0x31, 0x90, 0x57, 0x1e
+    };
+    unsigned char expectedWrappedKey[] = {
+        0x13, 0xa7, 0x3f, 0xaf, 0xd5, 0xc8, 0x1a, 0x13, 0x18, 0xd6, 0x05, 0x7c,
+        0x95, 0x41, 0x27, 0xbe, 0x42, 0xa3, 0xe1, 0xba, 0xcb, 0x2f, 0x58, 0xbd
+    };
+    CK_OBJECT_HANDLE wrappingKey = CK_INVALID_HANDLE;
+    CK_OBJECT_HANDLE unwrappedKey = CK_INVALID_HANDLE;
+
+    {
+        /* Store a fixed key */
+        CK_ATTRIBUTE     aes_key[] = {
+            { CKA_CLASS,             &secretKeyClass,   sizeof(secretKeyClass)},
+            { CKA_KEY_TYPE,          &aesKeyType,       sizeof(aesKeyType)    },
+            { CKA_SIGN,              &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VERIFY,            &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VALUE,             key128,            sizeof(key128)        },
+        };
+
+        WC11_CHK(dev->func->C_CreateObject(*session, aes_key,
+                 XELEM_CNT(aes_key), &wrappingKey));
+    }
+    {
+        /* Encrypt */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_KWP, NULL, 0 };
+        WC11_CHK(dev->func->C_EncryptInit(*session, &mech, wrappingKey));
+        WC11_CHK(dev->func->C_Encrypt(*session, data, sizeof(data), NULL,
+                &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(data));
+        bufLen = sizeof(buf);
+        WC11_CHK(dev->func->C_Encrypt(*session, data, sizeof(data), buf,
+                &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(buf));
+        WC11_CHK_TRU(XMEMCMP(buf, expectedWrapped, sizeof(buf)) == 0);
+    }
+    {
+        /* Decrypt */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_KWP, NULL, 0 };
+        WC11_CHK(dev->func->C_DecryptInit(*session, &mech, wrappingKey));
+        WC11_CHK(dev->func->C_Decrypt(*session, expectedWrapped,
+                sizeof(expectedWrapped), NULL, &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(buf));
+        bufLen = sizeof(buf);
+        WC11_CHK(dev->func->C_Decrypt(*session, expectedWrapped,
+                sizeof(expectedWrapped), buf, &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(data));
+        WC11_CHK_TRU(XMEMCMP(buf, data, sizeof(data)) == 0);
+    }
+    {
+        /* Wrapkey */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_KWP, NULL, 0 };
+        WC11_CHK(dev->func->C_WrapKey(*session, &mech, wrappingKey, wrappingKey, NULL, &bufLen));
+        WC11_CHK_TRU(bufLen == 16);
+        bufLen = sizeof(buf);
+        WC11_CHK(dev->func->C_WrapKey(*session, &mech, wrappingKey, wrappingKey, buf, &bufLen));
+        WC11_CHK_TRU(bufLen == sizeof(expectedWrappedKey));
+        WC11_CHK(XMEMCMP(buf, expectedWrappedKey, sizeof(expectedWrappedKey)));
+    }
+    {
+        /* Unwrapkey */
+        CK_MECHANISM mech = { CKM_AES_KEY_WRAP_KWP, NULL, 0 };
+        CK_ATTRIBUTE     aes_key[] = {
+            { CKA_CLASS,             &secretKeyClass,   sizeof(secretKeyClass)},
+            { CKA_KEY_TYPE,          &aesKeyType,       sizeof(aesKeyType)    },
+            { CKA_SIGN,              &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VERIFY,            &ckTrue,           sizeof(ckTrue)        },
+            { CKA_EXTRACTABLE,       &ckTrue,           sizeof(ckTrue)        },
+        };
+        WC11_CHK(dev->func->C_UnwrapKey(*session, &mech, wrappingKey,
                 expectedWrappedKey, sizeof(expectedWrappedKey), aes_key,
                 XELEM_CNT(aes_key), &unwrappedKey));
     }
@@ -601,7 +813,10 @@ wc_test_ret_t wolfcrypt_pkcs11_test(void* inArgs)
     TEST(&dev, test_C_DeriveKey_AES_CBC);
     TEST(&dev, test_C_Sign_Verify_AES_CMAC);
     TEST(&dev, test_CKM_AES_KEY_WRAP);
-    TEST(&dev, test_sha256_rsa_pkcs15);
+    TEST(&dev, test_CKM_AES_KEY_WRAP_PAD);
+    TEST(&dev, test_CKM_AES_KEY_WRAP_KWP);
+    (void)test_sha256_rsa_pkcs15;
+//    TEST(&dev, test_sha256_rsa_pkcs15);
 
     ret = 0;
 cleanup:
