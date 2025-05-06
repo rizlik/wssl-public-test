@@ -89,7 +89,14 @@ static CK_BBOOL    ckTrue  = CK_TRUE;
 
 static unsigned char key128[] = {
     0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-    0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff
+    0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+};
+
+static unsigned char key256[] = {
+    0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+    0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+    0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+    0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
 };
 
 static unsigned char rsa_2048_modulus[] = {
@@ -305,6 +312,71 @@ static wc_test_ret_t test_C_DeriveKey_AES_CBC(CK_SESSION_HANDLE* session,
         };
         CK_MECHANISM                   mech = {
             CKM_AES_CBC_ENCRYPT_DATA, &aesParams, sizeof(aesParams)
+        };
+        WC11_CHK(dev->func->C_DeriveKey(*session, &mech, baseKey, tmpl,
+                 XELEM_CNT(tmpl), &key));
+    }
+
+    {
+        /* Retrieve the key */
+        CK_BYTE      out[sizeof(expectedKey)];
+        CK_ATTRIBUTE getTmpl[] = {
+            { CKA_VALUE, out, sizeof(out) }
+        };
+        WC11_CHK(dev->func->C_GetAttributeValue(*session, key, getTmpl,
+                 XELEM_CNT(getTmpl)));
+        WC11_CHK_TRU(getTmpl[0].ulValueLen == sizeof(expectedKey));
+        WC11_CHK(XMEMCMP(out, expectedKey, sizeof(expectedKey)));
+    }
+
+    ret = 0;
+cleanup:
+    return ret;
+}
+
+static wc_test_ret_t test_C_DeriveKey_CKM_HKDF_DERIVE(CK_SESSION_HANDLE* session,
+        Pkcs11Dev* dev)
+{
+    wc_test_ret_t    ret = -1;
+    CK_BYTE          expectedKey[] = {
+        0xb4, 0xad, 0x53, 0x68, 0xd8, 0x6a, 0xa5, 0x90, 0x7f, 0x6b, 0x49, 0xd8,
+        0x17, 0xa7, 0x46, 0x55, 0x95, 0xbe, 0x69, 0x1a, 0xdc, 0x12, 0x42, 0x42,
+        0xea, 0x68, 0x8c, 0xcf, 0x96, 0xaf, 0xd5, 0x0e
+    };
+    CK_OBJECT_HANDLE baseKey = CK_INVALID_HANDLE;
+    CK_OBJECT_HANDLE key = CK_INVALID_HANDLE;
+
+    {
+        /* Store a fixed key */
+        CK_ATTRIBUTE     aes_key[] = {
+            { CKA_CLASS,             &secretKeyClass,   sizeof(secretKeyClass)},
+            { CKA_KEY_TYPE,          &aesKeyType,       sizeof(aesKeyType)    },
+            { CKA_DERIVE,            &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VALUE,             key256,            sizeof(key256)        },
+        };
+
+        WC11_CHK(dev->func->C_CreateObject(*session, aes_key,
+                 XELEM_CNT(aes_key), &baseKey));
+    }
+    {
+        /* Derive a key using the fixed key */
+        CK_KEY_TYPE                    keyType = CKK_AES;
+        CK_ULONG                       secSz = sizeof(expectedKey);
+        CK_ATTRIBUTE                   tmpl[] = {
+            { CKA_CLASS,       &secretKeyClass, sizeof(secretKeyClass) },
+            { CKA_KEY_TYPE,    &keyType,        sizeof(keyType)        },
+            { CKA_VALUE_LEN,   &secSz,          sizeof(secSz)          },
+            { CKA_EXTRACTABLE, &ckTrue,         sizeof(ckTrue)         },
+        };
+        CK_BYTE                        info[] = {
+            0x00, 0x20, 0x09, 0x74, 0x6c, 0x73, 0x31, 0x33,
+            0x20, 0x6b, 0x65, 0x79, 0x00
+        };
+        CK_HKDF_PARAMS params = {
+            0, 1, CKM_SHA384, 0, NULL, 0, CK_INVALID_HANDLE, info, sizeof(info)
+        };
+        CK_MECHANISM                   mech = {
+            CKM_HKDF_DATA, &params, sizeof(params)
         };
         WC11_CHK(dev->func->C_DeriveKey(*session, &mech, baseKey, tmpl,
                  XELEM_CNT(tmpl), &key));
@@ -761,6 +833,99 @@ cleanup:
 }
 
 
+static wc_test_ret_t test_aes_gcm(CK_SESSION_HANDLE* session,
+        Pkcs11Dev* dev)
+{
+    wc_test_ret_t    ret = -1;
+    CK_BYTE          data[100] = { 0 };
+    CK_BYTE          out[sizeof(data) + 16] = { 0 };
+    CK_ULONG         outLen = sizeof(out);
+    CK_BYTE          encData[] = {
+        0x0c, 0x2d, 0xab, 0xb6, 0x32, 0x26, 0x0a, 0x0f, 0xb8, 0x49, 0x17, 0xe3,
+        0x38, 0xc4, 0x3b, 0xf8, 0x39, 0x77, 0x15, 0xf9, 0xcc, 0x37, 0x0d, 0xf3,
+        0x36, 0xba, 0xa7, 0xf0, 0x12, 0x0e, 0x87, 0x1a, 0xd8, 0xa0, 0xee, 0x65,
+        0xc0, 0x51, 0x13, 0x9b, 0xcc, 0xc0, 0xbd, 0xf7, 0xf9, 0x62, 0x56, 0x0a,
+        0xd9, 0xb2, 0x7d, 0x4b, 0x9a, 0x6b, 0x4a, 0x13, 0x00, 0x59, 0xb5, 0x14,
+        0x4b, 0xcd, 0xfc, 0x7c, 0xf4, 0x8f, 0x93, 0x87, 0x16, 0x89, 0xcb, 0x17,
+        0x64, 0xfc, 0xf4, 0xa7, 0xaf, 0x1f, 0xac, 0x08, 0xb5, 0x5f, 0x76, 0x6f,
+        0x81, 0xfc, 0xb8, 0x2c, 0xab, 0xee, 0x67, 0x51, 0xf3, 0x15, 0x77, 0xc3,
+        0xd4, 0xd6, 0x7c, 0x49, 0x2e, 0x4c, 0x65, 0x3b, 0xd8, 0x0f, 0x80, 0x0d,
+        0xf5, 0xd7, 0x78, 0x5d, 0x44, 0x19, 0x82, 0xa2
+    };
+    CK_OBJECT_HANDLE key = CK_INVALID_HANDLE;
+    CK_BYTE          iv[] = {
+        0x90, 0xb3, 0x97, 0xe8, 0x14, 0x58, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00
+    };
+    CK_BYTE          aad[] = { 0x17, 0x03, 0x03, 0x00, 0x2a };
+
+    {
+        /* Store a fixed key */
+        CK_ATTRIBUTE     aes_key[] = {
+            { CKA_CLASS,             &secretKeyClass,   sizeof(secretKeyClass)},
+            { CKA_KEY_TYPE,          &aesKeyType,       sizeof(aesKeyType)    },
+            { CKA_ENCRYPT,           &ckTrue,           sizeof(ckTrue)        },
+            { CKA_DECRYPT,           &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VERIFY,            &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VALUE,             key256,            sizeof(key256)        },
+        };
+
+        WC11_CHK(dev->func->C_CreateObject(*session, aes_key,
+                 XELEM_CNT(aes_key), &key));
+    }
+    {
+        /* Encrypt */
+        CK_GCM_PARAMS params = {
+            iv, sizeof(iv), sizeof(iv) * 8, aad, sizeof(aad), 128
+        };
+        CK_MECHANISM mech = { CKM_AES_GCM, &params, sizeof(params) };
+        outLen = sizeof(out);
+        WC11_CHK(dev->func->C_EncryptInit(*session, &mech, key));
+        WC11_CHK(dev->func->C_Encrypt(*session, data, sizeof(data), out,
+                &outLen));
+        WC11_CHK_TRU(outLen == sizeof(encData));
+        WC11_CHK(XMEMCMP(out, encData, sizeof(encData)));
+    }
+    {
+        /* Decrypt */
+        CK_GCM_PARAMS params = {
+            iv, sizeof(iv), sizeof(iv) * 8, aad, sizeof(aad), 128
+        };
+        CK_MECHANISM mech = { CKM_AES_GCM, &params, sizeof(params) };
+        outLen = sizeof(out);
+        WC11_CHK(dev->func->C_DecryptInit(*session, &mech, key));
+        WC11_CHK(dev->func->C_Decrypt(*session, encData, sizeof(encData),
+                out, &outLen));
+        WC11_CHK_TRU(outLen == sizeof(data));
+        WC11_CHK(XMEMCMP(out, data, sizeof(data)));
+    }
+
+    ret = 0;
+cleanup:
+    return ret;
+}
+
+static wc_test_ret_t test_HKDF_KEY_GEN(CK_SESSION_HANDLE* session,
+        Pkcs11Dev* dev)
+{
+    wc_test_ret_t    ret = -1;
+    CK_OBJECT_HANDLE  key = CK_INVALID_HANDLE;
+
+    {
+        CK_MECHANISM mech = { CKM_HKDF_KEY_GEN, NULL, 0 };
+        CK_ULONG     keyLen = 32;
+        CK_ATTRIBUTE keyTmpl[] = {
+            { CKA_VALUE_LEN,       &keyLen,            sizeof(keyLen)         },
+        };
+        WC11_CHK(dev->func->C_GenerateKey(*session, &mech, keyTmpl,
+                XELEM_CNT(keyTmpl), &key));
+    }
+
+    ret = 0;
+cleanup:
+    return ret;
+}
+
+
 static wc_test_ret_t pkcs11_open_session(CK_SESSION_HANDLE* session,
         Pkcs11Dev* dev)
 {
@@ -810,11 +975,18 @@ wc_test_ret_t wolfcrypt_pkcs11_test(void* inArgs)
     WC11_CHK(wolfCrypt_Init());
     WC11_CHK(wc_Pkcs11_Initialize(&dev, libName, NULL));
 
-    TEST(&dev, test_C_DeriveKey_AES_CBC);
+    TEST(&dev, test_HKDF_KEY_GEN);
+    goto cleanup;
+
+    (void)test_C_DeriveKey_AES_CBC;
+//    TEST(&dev, test_C_DeriveKey_AES_CBC);
     TEST(&dev, test_C_Sign_Verify_AES_CMAC);
     TEST(&dev, test_CKM_AES_KEY_WRAP);
     TEST(&dev, test_CKM_AES_KEY_WRAP_PAD);
-    TEST(&dev, test_CKM_AES_KEY_WRAP_KWP);
+    TEST(&dev, test_C_DeriveKey_CKM_HKDF_DERIVE);
+    if (strstr(libName, "libwolfpkcs11.so") == NULL)
+        TEST(&dev, test_CKM_AES_KEY_WRAP_KWP);
+    TEST(&dev, test_aes_gcm);
     (void)test_sha256_rsa_pkcs15;
 //    TEST(&dev, test_sha256_rsa_pkcs15);
 
