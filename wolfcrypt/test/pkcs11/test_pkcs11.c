@@ -82,6 +82,7 @@ typedef struct func_args {
 static CK_OBJECT_CLASS secretKeyClass  = CKO_SECRET_KEY;
 static CK_OBJECT_CLASS privKeyClass    = CKO_PRIVATE_KEY;
 
+static CK_KEY_TYPE genKeyType  = CKK_GENERIC_SECRET;
 static CK_KEY_TYPE aesKeyType  = CKK_AES;
 static CK_KEY_TYPE rsaKeyType  = CKK_RSA;
 
@@ -399,6 +400,81 @@ cleanup:
     return ret;
 }
 
+static wc_test_ret_t test_CKM_TLS_MAC(CK_SESSION_HANDLE* session,
+        Pkcs11Dev* dev)
+{
+    wc_test_ret_t    ret = -1;
+    CK_BYTE          data[100] = { 0 };
+    CK_BYTE          sigOut[12] = { 0 };
+    CK_ULONG         sigOutLen = sizeof(sigOut);
+    CK_OBJECT_HANDLE key = CK_INVALID_HANDLE;
+    CK_BYTE          expectedKey0[] = {
+        0x4e, 0x28, 0xf7, 0x32, 0xf7, 0xff, 0xa3, 0x5f, 0x5e, 0x8d, 0xa1, 0x52
+    };
+    CK_BYTE          expectedKey1[] = {
+        0xb4, 0xe3, 0x04, 0x07, 0x67, 0xae, 0x0c, 0xac, 0xf9, 0xdc, 0x21, 0x95
+    };
+
+    {
+        /* Store a fixed key */
+        CK_ATTRIBUTE     gen_key[] = {
+            { CKA_CLASS,             &secretKeyClass,   sizeof(secretKeyClass)},
+            { CKA_KEY_TYPE,          &genKeyType,       sizeof(genKeyType)    },
+            { CKA_SIGN,              &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VERIFY,            &ckTrue,           sizeof(ckTrue)        },
+            { CKA_VALUE,             key128,            sizeof(key128)        },
+        };
+
+        WC11_CHK(dev->func->C_CreateObject(*session, gen_key,
+                 XELEM_CNT(gen_key), &key));
+    }
+    {
+        /* Sign */
+        CK_TLS_MAC_PARAMS params = { CKM_TLS_PRF, 12, 2 };
+        CK_MECHANISM mech = { CKM_TLS_MAC, &params, sizeof(params) };
+        WC11_CHK(dev->func->C_SignInit(*session, &mech, key));
+        WC11_CHK(dev->func->C_Sign(*session, data, sizeof(data), sigOut,
+                                   &sigOutLen));
+    }
+    /* Compare expected */
+    WC11_CHK_TRU(sigOutLen == sizeof(expectedKey0));
+    WC11_CHK(XMEMCMP(sigOut, expectedKey0, sizeof(expectedKey0)));
+
+    if (strstr(libName, "libsoftokn3.so") == NULL) {
+        /* Verify */
+        CK_TLS_MAC_PARAMS params = { CKM_TLS_PRF, 12, 2 };
+        CK_MECHANISM mech = { CKM_TLS_MAC, &params, sizeof(params) };
+        WC11_CHK(dev->func->C_VerifyInit(*session, &mech, key));
+        WC11_CHK(dev->func->C_Verify(*session, data, sizeof(data), expectedKey0,
+                 sizeof(expectedKey0)));
+    }
+
+    {
+        /* Sign */
+        CK_TLS_MAC_PARAMS params = { CKM_SHA384, 12, 2 };
+        CK_MECHANISM mech = { CKM_TLS_MAC, &params, sizeof(params) };
+        WC11_CHK(dev->func->C_SignInit(*session, &mech, key));
+        WC11_CHK(dev->func->C_Sign(*session, data, sizeof(data), sigOut,
+                                   &sigOutLen));
+    }
+
+    /* Compare expected */
+    WC11_CHK_TRU(sigOutLen == sizeof(expectedKey1));
+    WC11_CHK(XMEMCMP(sigOut, expectedKey1, sizeof(expectedKey1)));
+
+    if (strstr(libName, "libsoftokn3.so") == NULL) {
+        /* Verify */
+        CK_TLS_MAC_PARAMS params = { CKM_SHA384, 12, 2 };
+        CK_MECHANISM mech = { CKM_TLS_MAC, &params, sizeof(params) };
+        WC11_CHK(dev->func->C_VerifyInit(*session, &mech, key));
+        WC11_CHK(dev->func->C_Verify(*session, data, sizeof(data), expectedKey1,
+                 sizeof(expectedKey1)));
+    }
+
+    ret = 0;
+cleanup:
+    return ret;
+}
 static wc_test_ret_t test_C_Sign_Verify_AES_CMAC(CK_SESSION_HANDLE* session,
         Pkcs11Dev* dev)
 {
@@ -976,6 +1052,7 @@ wc_test_ret_t wolfcrypt_pkcs11_test(void* inArgs)
     WC11_CHK(wc_Pkcs11_Initialize(&dev, libName, NULL));
 
     TEST(&dev, test_HKDF_KEY_GEN);
+    TEST(&dev, test_CKM_TLS_MAC);
     goto cleanup;
 
     (void)test_C_DeriveKey_AES_CBC;

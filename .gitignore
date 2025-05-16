@@ -65,6 +65,7 @@ ctaocrypt/benchmark/benchmark
 ctaocrypt/test/testctaocrypt
 wolfcrypt/benchmark/benchmark
 wolfcrypt/test/testwolfcrypt
+wolfcrypt/test/pkcs11/test_pkcs11
 examples/async/async_client
 examples/async/async_server
 examples/benchmark/tls_bench

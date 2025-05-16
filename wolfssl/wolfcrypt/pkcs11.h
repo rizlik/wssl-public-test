@@ -159,6 +159,8 @@ extern "C" {
 #define CKM_SHA512                            0x00000270UL
 #define CKM_SHA512_HMAC                       0x00000271UL
 #define CKM_GENERIC_SECRET_KEY_GEN            0x00000350UL
+#define CKM_TLS_PRF                           0x00000378UL
+#define CKM_TLS_MAC                           0x000003E4UL
 #define CKM_EC_KEY_PAIR_GEN                   0x00001040UL
 #define CKM_ECDSA                             0x00001041UL
 #define CKM_ECDH1_DERIVE                      0x00001050UL
@@ -361,6 +363,14 @@ typedef struct CK_ECDH1_DERIVE_PARAMS {
 } CK_ECDH1_DERIVE_PARAMS;
 typedef CK_ECDH1_DERIVE_PARAMS* CK_ECDH1_DERIVE_PARAMS_PTR;
 
+
+typedef struct CK_TLS_MAC_PARAMS {
+    CK_MECHANISM_TYPE prfHashMechanism;
+    CK_ULONG ulMacLength;
+    CK_ULONG ulServerOrClient;
+} CK_TLS_MAC_PARAMS;
+
+typedef CK_TLS_MAC_PARAMS* CK_TLS_MAC_PARAMS_PTR;
 
 typedef struct CK_GCM_PARAMS {
     CK_BYTE_PTR       pIv;
