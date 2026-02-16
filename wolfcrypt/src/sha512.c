@@ -1657,7 +1657,6 @@ void wc_Sha512Free(wc_Sha512* sha512)
 
 #ifdef WOLFSSL_SMALL_STACK_CACHE
     if (sha512->W != NULL) {
-        ForceZero(sha512->W, (sizeof(word64) * 16) + WC_SHA512_BLOCK_SIZE);
         XFREE(sha512->W, sha512->heap, DYNAMIC_TYPE_TMP_BUFFER);
         sha512->W = NULL;
     }
@@ -1670,7 +1669,6 @@ void wc_Sha512Free(wc_Sha512* sha512)
 #if defined(WOLFSSL_HASH_KEEP) ||\
    (defined(WOLFSSL_RENESAS_RSIP) && (WOLFSSL_RENESAS_RZFSP_VER >= 220))
     if (sha512->msg != NULL) {
-        ForceZero(sha512->msg, sha512->len);
         XFREE(sha512->msg, sha512->heap, DYNAMIC_TYPE_TMP_BUFFER);
         sha512->msg = NULL;
     }
@@ -1687,9 +1685,52 @@ void wc_Sha512Free(wc_Sha512* sha512)
 #if defined(PSOC6_HASH_SHA2)
     wc_Psoc6_Sha_Free();
 #endif
-
-    ForceZero(sha512, sizeof(*sha512));
 }
+
+void wc_Sha512FreeAndZero(wc_Sha512* sha512)
+{
+    if (sha512 == NULL)
+        return;
+
+    /* Zero heap-allocated sensitive buffers before free releases them */
+#ifdef WOLFSSL_SMALL_STACK_CACHE
+    if (sha512->W != NULL) {
+        ForceZero(sha512->W, (sizeof(word64) * 16) + WC_SHA512_BLOCK_SIZE);
+    }
+#endif
+#if defined(WOLFSSL_HASH_KEEP) || \
+   (defined(WOLFSSL_RENESAS_RSIP) && (WOLFSSL_RENESAS_RZFSP_VER >= 220))
+    if (sha512->msg != NULL) {
+        ForceZero(sha512->msg, sha512->len);
+    }
+#endif
+
+    /* Release all resources */
+    wc_Sha512Free(sha512);
+
+    /* Zero sensitive state -- only exists in software path */
+#if !defined(PSOC6_HASH_SHA2)
+    ForceZero(sha512->digest, sizeof(sha512->digest));
+    ForceZero(sha512->buffer, sizeof(sha512->buffer));
+#endif
+}
+
+#if !defined(WOLFSSL_NOSHA512_224) && \
+   (!defined(HAVE_FIPS) || FIPS_VERSION_GE(5, 3)) && !defined(HAVE_SELFTEST)
+void wc_Sha512_224FreeAndZero(wc_Sha512* sha)
+{
+    wc_Sha512FreeAndZero(sha);
+}
+#endif
+
+#if !defined(WOLFSSL_NOSHA512_256) && \
+   (!defined(HAVE_FIPS) || FIPS_VERSION_GE(5, 3)) && !defined(HAVE_SELFTEST)
+void wc_Sha512_256FreeAndZero(wc_Sha512* sha)
+{
+    wc_Sha512FreeAndZero(sha);
+}
+#endif
+
 #endif
 
 #if (defined(OPENSSL_EXTRA) || defined(HAVE_CURL)) \
@@ -2138,7 +2179,6 @@ void wc_Sha384Free(wc_Sha384* sha384)
 
 #ifdef WOLFSSL_SMALL_STACK_CACHE
     if (sha384->W != NULL) {
-        ForceZero(sha384->W, (sizeof(word64) * 16) + WC_SHA512_BLOCK_SIZE);
         XFREE(sha384->W, sha384->heap, DYNAMIC_TYPE_TMP_BUFFER);
         sha384->W = NULL;
     }
@@ -2151,7 +2191,6 @@ void wc_Sha384Free(wc_Sha384* sha384)
 #if defined(WOLFSSL_HASH_KEEP) || \
    (defined(WOLFSSL_RENESAS_RSIP) && (WOLFSSL_RENESAS_RZFSP_VER >= 220))
     if (sha384->msg != NULL) {
-        ForceZero(sha384->msg, sha384->len);
         XFREE(sha384->msg, sha384->heap, DYNAMIC_TYPE_TMP_BUFFER);
         sha384->msg = NULL;
     }
@@ -2175,8 +2214,11 @@ void wc_Sha384Free(wc_Sha384* sha384)
 #ifdef MAX3266X_SHA_CB
     wc_MXC_TPU_SHA_Free(&(sha384->mxcCtx));
 #endif
+}
 
-    ForceZero(sha384, sizeof(*sha384));
+void wc_Sha384FreeAndZero(wc_Sha384* sha384)
+{
+    wc_Sha512FreeAndZero(sha384);
 }
 
 #endif

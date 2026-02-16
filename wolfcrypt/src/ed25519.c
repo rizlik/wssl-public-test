@@ -158,7 +158,7 @@ static int ed25519_hash_final(ed25519_key* key, wc_Sha512 *sha, byte* hash)
 
 static void ed25519_hash_free(ed25519_key* key, wc_Sha512 *sha)
 {
-    wc_Sha512Free(sha);
+    wc_Sha512FreeAndZero(sha);
 #ifdef WOLFSSL_ED25519_PERSISTENT_SHA
     key->sha_clean_flag = 0;
 #else

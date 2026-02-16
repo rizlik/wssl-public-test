@@ -1351,38 +1351,38 @@ void wc_HmacFree(Hmac* hmac)
 
     #ifdef WOLFSSL_SHA224
         case WC_SHA224:
-            wc_Sha224Free(&hmac->hash.sha224);
+            wc_Sha224FreeAndZero(&hmac->hash.sha224);
         #ifdef WOLFSSL_HMAC_COPY_HASH
-            wc_Sha224Free(&hmac->i_hash.sha224);
-            wc_Sha224Free(&hmac->o_hash.sha224);
+            wc_Sha224FreeAndZero(&hmac->i_hash.sha224);
+            wc_Sha224FreeAndZero(&hmac->o_hash.sha224);
         #endif
             break;
     #endif /* WOLFSSL_SHA224 */
     #ifndef NO_SHA256
         case WC_SHA256:
-            wc_Sha256Free(&hmac->hash.sha256);
+            wc_Sha256FreeAndZero(&hmac->hash.sha256);
         #ifdef WOLFSSL_HMAC_COPY_HASH
-            wc_Sha256Free(&hmac->i_hash.sha256);
-            wc_Sha256Free(&hmac->o_hash.sha256);
+            wc_Sha256FreeAndZero(&hmac->i_hash.sha256);
+            wc_Sha256FreeAndZero(&hmac->o_hash.sha256);
         #endif
             break;
     #endif /* !NO_SHA256 */
 
     #ifdef WOLFSSL_SHA384
         case WC_SHA384:
-            wc_Sha384Free(&hmac->hash.sha384);
+            wc_Sha384FreeAndZero(&hmac->hash.sha384);
         #ifdef WOLFSSL_HMAC_COPY_HASH
-            wc_Sha384Free(&hmac->i_hash.sha384);
-            wc_Sha384Free(&hmac->o_hash.sha384);
+            wc_Sha384FreeAndZero(&hmac->i_hash.sha384);
+            wc_Sha384FreeAndZero(&hmac->o_hash.sha384);
         #endif
             break;
     #endif /* WOLFSSL_SHA384 */
     #ifdef WOLFSSL_SHA512
         case WC_SHA512:
-            wc_Sha512Free(&hmac->hash.sha512);
+            wc_Sha512FreeAndZero(&hmac->hash.sha512);
         #ifdef WOLFSSL_HMAC_COPY_HASH
-            wc_Sha512Free(&hmac->i_hash.sha512);
-            wc_Sha512Free(&hmac->o_hash.sha512);
+            wc_Sha512FreeAndZero(&hmac->i_hash.sha512);
+            wc_Sha512FreeAndZero(&hmac->o_hash.sha512);
         #endif
             break;
     #endif /* WOLFSSL_SHA512 */
@@ -1440,7 +1440,10 @@ void wc_HmacFree(Hmac* hmac)
             break;
     }
 
-    ForceZero(hmac, sizeof(*hmac));
+    /* Zero HMAC-specific sensitive fields */
+    ForceZero(hmac->ipad, sizeof(hmac->ipad));
+    ForceZero(hmac->opad, sizeof(hmac->opad));
+    ForceZero(hmac->innerHash, sizeof(hmac->innerHash));
 }
 #endif /* WOLFSSL_KCAPI_HMAC */
 

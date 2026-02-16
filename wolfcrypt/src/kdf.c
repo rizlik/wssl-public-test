@@ -732,29 +732,30 @@ int _HashFinal(byte hashId, _hash* hash, byte* digest)
 }
 
 static
-void _HashFree(byte hashId, _hash* hash)
+void _HashFreeAndZero(byte hashId, _hash* hash)
 {
     switch (hashId) {
     #ifndef NO_SHA
         case WC_SHA:
             wc_ShaFree(&hash->sha);
+            ForceZero(&hash->sha, sizeof(hash->sha));
             break;
     #endif /* !NO_SHA */
 
     #ifndef NO_SHA256
         case WC_SHA256:
-            wc_Sha256Free(&hash->sha256);
+            wc_Sha256FreeAndZero(&hash->sha256);
             break;
     #endif /* !NO_SHA256 */
 
     #ifdef WOLFSSL_SHA384
         case WC_SHA384:
-            wc_Sha384Free(&hash->sha384);
+            wc_Sha384FreeAndZero(&hash->sha384);
             break;
     #endif /* WOLFSSL_SHA384 */
     #ifdef WOLFSSL_SHA512
         case WC_SHA512:
-            wc_Sha512Free(&hash->sha512);
+            wc_Sha512FreeAndZero(&hash->sha512);
             break;
     #endif /* WOLFSSL_SHA512 */
     }
@@ -868,7 +869,7 @@ int wc_SSH_KDF(byte hashId, byte keyId, byte* key, word32 keySz,
         }
     }
 
-    _HashFree(enmhashId, &hash);
+    _HashFreeAndZero(enmhashId, &hash);
 
     return ret;
 }
@@ -1350,7 +1351,7 @@ static int wc_KDA_KDF_iteration(const byte* z, word32 zSz, word32 counter,
     if (ret == 0) {
         ret = wc_HashFinal(&hash, hashType, output);
     }
-    wc_HashFree(&hash, hashType);
+    wc_HashFreeAndZero(&hash, hashType);
     return ret;
 }
 

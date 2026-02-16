@@ -12390,6 +12390,7 @@ static int BuildMD5(WOLFSSL* ssl, Hashes* hashes, const byte* sender)
             if (ret == 0)
                 ret = wc_Md5Final(md5, hashes->md5);
             wc_Md5Free(md5);
+            ForceZero(md5, sizeof(*md5));
         }
     }
 
@@ -12434,6 +12435,7 @@ static int BuildSHA(WOLFSSL* ssl, Hashes* hashes, const byte* sender)
             if (ret == 0)
                 ret = wc_ShaFinal(sha, hashes->sha);
             wc_ShaFree(sha);
+            ForceZero(sha, sizeof(*sha));
         }
     }
 

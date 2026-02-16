@@ -148,7 +148,7 @@ int wc_PBKDF1_ex(byte* key, int keyLen, byte* iv, int ivLen,
         }
     }
 
-    wc_HashFree(hash, hashT);
+    wc_HashFreeAndZero(hash, hashT);
 
     WC_FREE_VAR_EX(hash, heap, DYNAMIC_TYPE_HASHCTX);
 
@@ -348,7 +348,7 @@ static int DoPKCS12Hash(int hashType, byte* buffer, word32 totalLen,
             ret = wc_HashFinal(hash, hashT, Ai);
     }
 
-    wc_HashFree(hash, hashT);
+    wc_HashFreeAndZero(hash, hashT);
 
     WC_FREE_VAR_EX(hash, NULL, DYNAMIC_TYPE_HASHCTX);
 
