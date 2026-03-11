@@ -740,6 +740,27 @@ exit:
         wolfSSL_sk_X509_free(certsToUse);
     }
 
+    /* Enforce hostname / IP verification from X509_VERIFY_PARAM if set. */
+    if (ret == WOLFSSL_SUCCESS && ctx->param != NULL) {
+        if (ctx->param->hostName[0] != '\0') {
+            if (wolfSSL_X509_check_host(ctx->current_cert,
+                    ctx->param->hostName,
+                    XSTRLEN(ctx->param->hostName),
+                    ctx->param->hostFlags, NULL) != WOLFSSL_SUCCESS) {
+                ctx->error = X509_V_ERR_HOSTNAME_MISMATCH;
+                ret = WOLFSSL_FAILURE;
+            }
+        }
+        else if (ctx->param->ipasc[0] != '\0') {
+            if (wolfSSL_X509_check_ip_asc(ctx->current_cert,
+                    ctx->param->ipasc,
+                    ctx->param->hostFlags) != WOLFSSL_SUCCESS) {
+                ctx->error = X509_V_ERR_IP_ADDRESS_MISMATCH;
+                ret = WOLFSSL_FAILURE;
+            }
+        }
+    }
+
     return ret == WOLFSSL_SUCCESS ? WOLFSSL_SUCCESS : WOLFSSL_FAILURE;
 }
 
