@@ -302,6 +302,7 @@ int test_x509_verify_cert_hostname_check(void)
     ExpectIntNE(wolfSSL_X509_verify_cert(ctx), WOLFSSL_SUCCESS);
     ExpectIntEQ(wolfSSL_X509_STORE_CTX_get_error(ctx),
                 X509_V_ERR_HOSTNAME_MISMATCH);
+    ExpectIntEQ(wolfSSL_X509_STORE_CTX_get_error_depth(ctx), 0);
     wolfSSL_X509_STORE_CTX_free(ctx);
     ctx = NULL;
 

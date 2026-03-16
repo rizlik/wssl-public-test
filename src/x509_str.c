@@ -748,6 +748,7 @@ exit:
                     XSTRLEN(ctx->param->hostName),
                     ctx->param->hostFlags, NULL) != WOLFSSL_SUCCESS) {
                 ctx->error = X509_V_ERR_HOSTNAME_MISMATCH;
+                ctx->error_depth = 0;
                 ret = WOLFSSL_FAILURE;
             }
         }
@@ -756,6 +757,7 @@ exit:
                     ctx->param->ipasc,
                     ctx->param->hostFlags) != WOLFSSL_SUCCESS) {
                 ctx->error = X509_V_ERR_IP_ADDRESS_MISMATCH;
+                ctx->error_depth = 0;
                 ret = WOLFSSL_FAILURE;
             }
         }
