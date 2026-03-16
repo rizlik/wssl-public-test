@@ -747,7 +747,11 @@ exit:
                     ctx->param->hostName,
                     XSTRLEN(ctx->param->hostName),
                     ctx->param->hostFlags, NULL) != WOLFSSL_SUCCESS) {
+#ifndef OPENSSL_COEXIST
                 ctx->error = X509_V_ERR_HOSTNAME_MISMATCH;
+#else
+                ctx->error = 1; /* Return generic error */
+#endif
                 ctx->error_depth = 0;
                 ret = WOLFSSL_FAILURE;
             }
@@ -756,7 +760,11 @@ exit:
             if (wolfSSL_X509_check_ip_asc(ctx->current_cert,
                     ctx->param->ipasc,
                     ctx->param->hostFlags) != WOLFSSL_SUCCESS) {
+#ifndef OPENSSL_COEXIST
                 ctx->error = X509_V_ERR_IP_ADDRESS_MISMATCH;
+#else
+                ctx->error = 1; /* Return generic error */
+#endif
                 ctx->error_depth = 0;
                 ret = WOLFSSL_FAILURE;
             }
