@@ -300,8 +300,10 @@ int test_x509_verify_cert_hostname_check(void)
     ExpectIntEQ(wolfSSL_X509_VERIFY_PARAM_set1_host(param, "wrong.com",
                 XSTRLEN("wrong.com")), WOLFSSL_SUCCESS);
     ExpectIntNE(wolfSSL_X509_verify_cert(ctx), WOLFSSL_SUCCESS);
+#ifndef OPENSSL_COEXIST
     ExpectIntEQ(wolfSSL_X509_STORE_CTX_get_error(ctx),
                 X509_V_ERR_HOSTNAME_MISMATCH);
+#endif
     ExpectIntEQ(wolfSSL_X509_STORE_CTX_get_error_depth(ctx), 0);
     wolfSSL_X509_STORE_CTX_free(ctx);
     ctx = NULL;

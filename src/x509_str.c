@@ -740,10 +740,12 @@ exit:
         wolfSSL_sk_X509_free(certsToUse);
     }
 
-    /* Enforce hostname / IP verification from X509_VERIFY_PARAM if set. */
+    /* Enforce hostname / IP verification from X509_VERIFY_PARAM if set.
+     * Always check against the leaf (end-entity) certificate, captured in
+     * orig before the chain-building loop modified ctx->current_cert. */
     if (ret == WOLFSSL_SUCCESS && ctx->param != NULL) {
         if (ctx->param->hostName[0] != '\0') {
-            if (wolfSSL_X509_check_host(ctx->current_cert,
+            if (wolfSSL_X509_check_host(orig,
                     ctx->param->hostName,
                     XSTRLEN(ctx->param->hostName),
                     ctx->param->hostFlags, NULL) != WOLFSSL_SUCCESS) {
@@ -757,7 +759,7 @@ exit:
             }
         }
         else if (ctx->param->ipasc[0] != '\0') {
-            if (wolfSSL_X509_check_ip_asc(ctx->current_cert,
+            if (wolfSSL_X509_check_ip_asc(orig,
                     ctx->param->ipasc,
                     ctx->param->hostFlags) != WOLFSSL_SUCCESS) {
 #ifndef OPENSSL_COEXIST
