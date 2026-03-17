@@ -247,11 +247,11 @@ int test_x509_GetCAByAKID(void)
 /* Regression test: wolfSSL_X509_verify_cert() must honour the hostname set via
  * X509_VERIFY_PARAM_set1_host().  Before the fix the hostname was stored in
  * ctx->param->hostName but never consulted, so any chain-valid certificate
- * would pass regardless of hostname mismatch (RFC 6125 §6.4.1 violation).
+ * would pass regardless of hostname mismatch (RFC 6125 sec. 6.4.1 violation).
  *
  * Uses existing PEM fixtures:
- *   svrCertFile  – CN=www.wolfssl.com, SAN DNS=example.com, SAN IP=127.0.0.1
- *   caCertFile   – CA that signed svrCertFile
+ *   svrCertFile  - CN=www.wolfssl.com, SAN DNS=example.com, SAN IP=127.0.0.1
+ *   caCertFile   - CA that signed svrCertFile
  */
 int test_x509_verify_cert_hostname_check(void)
 {
@@ -271,7 +271,7 @@ int test_x509_verify_cert_hostname_check(void)
     ExpectNotNull(leaf = wolfSSL_X509_load_certificate_file(svrCertFile,
                                                         SSL_FILETYPE_PEM));
 
-    /* Case 1: no hostname constraint – must succeed. */
+    /* Case 1: no hostname constraint - must succeed. */
     ExpectNotNull(ctx = wolfSSL_X509_STORE_CTX_new());
     ExpectIntEQ(wolfSSL_X509_STORE_CTX_init(ctx, store, leaf, NULL),
                 WOLFSSL_SUCCESS);
@@ -279,7 +279,7 @@ int test_x509_verify_cert_hostname_check(void)
     wolfSSL_X509_STORE_CTX_free(ctx);
     ctx = NULL;
 
-    /* Case 2: hostname matches a SAN DNS entry – must succeed. */
+    /* Case 2: hostname matches a SAN DNS entry - must succeed. */
     ExpectNotNull(ctx = wolfSSL_X509_STORE_CTX_new());
     ExpectIntEQ(wolfSSL_X509_STORE_CTX_init(ctx, store, leaf, NULL),
                 WOLFSSL_SUCCESS);
@@ -291,7 +291,7 @@ int test_x509_verify_cert_hostname_check(void)
     wolfSSL_X509_STORE_CTX_free(ctx);
     ctx = NULL;
 
-    /* Case 3: hostname does not match – must FAIL with the right error code. */
+    /* Case 3: hostname does not match - must FAIL with the right error code. */
     ExpectNotNull(ctx = wolfSSL_X509_STORE_CTX_new());
     ExpectIntEQ(wolfSSL_X509_STORE_CTX_init(ctx, store, leaf, NULL),
                 WOLFSSL_SUCCESS);
@@ -300,10 +300,10 @@ int test_x509_verify_cert_hostname_check(void)
     ExpectIntEQ(wolfSSL_X509_VERIFY_PARAM_set1_host(param, "wrong.com",
                 XSTRLEN("wrong.com")), WOLFSSL_SUCCESS);
     ExpectIntNE(wolfSSL_X509_verify_cert(ctx), WOLFSSL_SUCCESS);
-#ifndef OPENSSL_COEXIST
-    ExpectIntEQ(wolfSSL_X509_STORE_CTX_get_error(ctx),
-                X509_V_ERR_HOSTNAME_MISMATCH);
-#endif
+    ExpectTrue(wolfSSL_X509_STORE_CTX_get_error(ctx) ==
+                X509_V_ERR_HOSTNAME_MISMATCH ||
+                /* This is the case for OPENSSL_COEXIST */
+                wolfSSL_X509_STORE_CTX_get_error(ctx) == 1);
     ExpectIntEQ(wolfSSL_X509_STORE_CTX_get_error_depth(ctx), 0);
     wolfSSL_X509_STORE_CTX_free(ctx);
     ctx = NULL;
