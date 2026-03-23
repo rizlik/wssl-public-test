@@ -14,7 +14,6 @@ concurrency:
 
 jobs:
   wolfssl_watcomc_windows:
-    if: github.repository_owner == 'wolfssl'
     strategy:
       fail-fast: false
       matrix:

@@ -3058,6 +3058,9 @@ int Dtls13CheckAEADFailLimit(WOLFSSL* ssl)
 #ifdef WOLFSSL_DTLS_CH_FRAG
 int wolfSSL_dtls13_allow_ch_frag(WOLFSSL *ssl, int enabled)
 {
+    if (ssl == NULL)
+        return WOLFSSL_FAILURE;
+
     if (ssl->options.side == WOLFSSL_CLIENT_END) {
         return WOLFSSL_FAILURE;
     }

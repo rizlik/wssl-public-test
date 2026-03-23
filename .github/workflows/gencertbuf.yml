@@ -15,7 +15,6 @@ concurrency:
 jobs:
   gencertbuf:
     name: gencertbuf
-    if: github.repository_owner == 'wolfssl'
     runs-on: ubuntu-latest
     # This should be a safe limit for the tests to run.
     timeout-minutes: 6
