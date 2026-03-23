@@ -2981,6 +2981,8 @@ int Dtls13RtxProcessingCertificate(WOLFSSL* ssl, byte* input, word32 inputSize)
 
 int wolfSSL_dtls13_has_pending_msg(WOLFSSL* ssl)
 {
+    if (ssl == NULL)
+        return
     return ssl->dtls13Rtx.rtxRecords != NULL;
 }
 
