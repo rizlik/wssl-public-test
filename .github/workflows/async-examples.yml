@@ -12,7 +12,6 @@ concurrency:
 
 jobs:
   async_examples:
-    if: github.repository_owner == 'wolfssl'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:

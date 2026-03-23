@@ -15,7 +15,6 @@ concurrency:
 jobs:
   build_wolfssl:
     name: Build wolfSSL
-    if: github.repository_owner == 'wolfssl'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -47,7 +46,6 @@ jobs:
 
   build_openssl_ech:
     name: Build OpenSSL (feature/ech)
-    if: github.repository_owner == 'wolfssl'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -79,7 +77,6 @@ jobs:
 
   ech_server_interop_test:
     name: ECH Server Interop Test
-    if: github.repository_owner == 'wolfssl'
     needs: [build_wolfssl, build_openssl_ech]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -200,7 +197,6 @@ jobs:
 
   ech_client_interop_test:
     name: ECH Client Interop Test
-    if: github.repository_owner == 'wolfssl'
     needs: [build_wolfssl, build_openssl_ech]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
